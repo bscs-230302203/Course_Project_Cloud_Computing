@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Task Manager</title>
+  <style>
+    body { font-family: sans-serif; max-width: 700px; margin: 2rem auto; padding: 0 1rem; }
+    .task { display: flex; justify-content: space-between; padding: .6rem;
+            border-bottom: 1px solid #ddd; align-items: center; }
+    .done { text-decoration: line-through; color: #888; }
+    form { display: inline; }
+    input[type=text] { padding: .4rem; width: 60%; }
+    button { padding: .4rem .8rem; cursor: pointer; }
+  </style>
+</head>
+<body>{% block content %}{% endblock %}</body>
+</html>

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Task Manager</h1>
+<form action="/tasks/add" method="post">
+  <input type="text" name="title" placeholder="New task..." required>
+  <button type="submit">Add</button>
+</form>
+<ul>
+  {% for t in tasks %}
+  <li class="task">
+    <span class="{{ 'done' if t.done else '' }}">{{ t.title }}</span>
+    <span>
+      <form action="/tasks/{{ t.id }}/toggle" method="post">
+        <button type="submit">{{ 'Undo' if t.done else 'Done' }}</button>
+      </form>
+      <form action="/tasks/{{ t.id }}/delete" method="post">
+        <button type="submit">Delete</button>
+      </form>
+    </span>
+  </li>
+  {% endfor %}
+</ul>
+<p><a href="/api/health">Health API</a> | <a href="/api/tasks">Tasks API</a></p>
+{% endblock %}
