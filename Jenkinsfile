@@ -66,13 +66,13 @@ pipeline {
             }
         }
 
-        // 8. Verification
+        // 8. Verification (Fixed: use container internal IP on port 5000)
         stage('8. Verification') {
             steps {
                 sh 'docker rm -f verify-app || true'
-                sh 'docker run -d -p 8081:5000 --name verify-app $DOCKERHUB_USER/$IMAGE_NAME:$IMAGE_TAG'
+                sh 'docker run -d --name verify-app $DOCKERHUB_USER/$IMAGE_NAME:$IMAGE_TAG'
                 sh 'sleep 5'
-                sh 'curl -f http://localhost:8081 || (docker logs verify-app && exit 1)'
+                sh 'IP=$(docker inspect -f "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}" verify-app); curl -f http://$IP:5000 || (docker logs verify-app && exit 1)'
                 sh 'docker stop verify-app && docker rm verify-app'
             }
         }

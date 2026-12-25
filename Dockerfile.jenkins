@@ -1,0 +1,6 @@
+FROM jenkins/jenkins:lts-jdk21
+USER root
+RUN apt-get update && apt-get install -y python3 python3-venv curl && rm -rf /var/lib/apt/lists/*
+COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
+RUN python3 -m venv /opt/az && /opt/az/bin/pip install --no-cache-dir azure-cli && ln -s /opt/az/bin/az /usr/local/bin/az
+USER jenkins
