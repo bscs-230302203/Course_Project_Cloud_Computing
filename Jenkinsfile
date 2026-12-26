@@ -10,6 +10,7 @@ pipeline {
         AZURE_SUB_ID     = 'b3ce1af6-a9d6-4aff-a173-6dab60131289'
         AZURE_RG         = 'task-manager-rg'
         AZURE_APP_NAME   = 'task-manager-ashir-2026'
+        AZURE_URL        = 'https://task-manager-ashir-2026-hbh4ahbqguh5h3at.eastasia-01.azurewebsites.net'
     }
 
     stages {
@@ -109,7 +110,7 @@ pipeline {
 
                 // Azure public endpoint verification (allow time to pull new image and restart)
                 sh 'sleep 40'
-                sh 'curl -f https://$AZURE_APP_NAME.azurewebsites.net/api/health || (echo "Azure health check failed" && exit 1)'
+                sh 'curl -f $AZURE_URL/api/health || (echo "Azure health check failed" && exit 1)'
             }
         }
     }
