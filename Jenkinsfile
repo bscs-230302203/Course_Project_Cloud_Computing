@@ -2,10 +2,14 @@ pipeline {
     agent any
 
     environment {
-        DOCKERHUB_USER = 'ashir1046102'
-        IMAGE_NAME     = 'task-manager'
-        IMAGE_TAG      = "${BUILD_NUMBER}"
-        CONTAINER_NAME = 'task-app'
+        DOCKERHUB_USER   = 'ashir1046102'
+        IMAGE_NAME       = 'task-manager'
+        IMAGE_TAG        = "${BUILD_NUMBER}"
+        CONTAINER_NAME   = 'task-app'
+        AZURE_TENANT_ID  = '0ac0c72a-7f74-402c-8c7c-2c67b5affbe4'
+        AZURE_SUB_ID     = 'b3ce1af6-a9d6-4aff-a173-6dab60131289'
+        AZURE_RG         = 'task-manager-rg'
+        AZURE_APP_NAME   = 'task-manager-ashir-2026'
     }
 
     stages {
@@ -60,20 +64,40 @@ pipeline {
         // 7. Deployment to Microsoft Azure
         stage('7. Deployment to Azure') {
             steps {
-                echo 'Deploying to Azure App Service (will update once Azure target is ready in Step 9/10)'
-                // Example for Azure App Service when ready:
-                // sh 'az webapp config container set --name <app-name> --resource-group <rg> --docker-custom-image-name $DOCKERHUB_USER/$IMAGE_NAME:$IMAGE_TAG'
+                withCredentials([usernamePassword(
+                    credentialsId: 'azure-creds',
+                    usernameVariable: 'AZURE_CLIENT_ID',
+                    passwordVariable: 'AZURE_CLIENT_SECRET'
+                )]) {
+                    sh '''
+                        az login --service-principal \
+                          -u "$AZURE_CLIENT_ID" \
+                          -p "$AZURE_CLIENT_SECRET" \
+                          --tenant "$AZURE_TENANT_ID"
+                        az account set --subscription "$AZURE_SUB_ID"
+                        az webapp config container set \
+                          --name "$AZURE_APP_NAME" \
+                          --resource-group "$AZURE_RG" \
+                          --docker-custom-image-name "$DOCKERHUB_USER/$IMAGE_NAME:$IMAGE_TAG" \
+                          --docker-registry-server-url "https://index.docker.io/v1/"
+                    '''
+                }
             }
         }
 
-        // 8. Verification (Fixed: use container internal IP on port 5000)
+        // 8. Verification
         stage('8. Verification') {
             steps {
+                // Local container verification
                 sh 'docker rm -f verify-app || true'
                 sh 'docker run -d --name verify-app $DOCKERHUB_USER/$IMAGE_NAME:$IMAGE_TAG'
                 sh 'sleep 5'
                 sh 'IP=$(docker inspect -f "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}" verify-app); curl -f http://$IP:5000 || (docker logs verify-app && exit 1)'
                 sh 'docker stop verify-app && docker rm verify-app'
+
+                // Azure public endpoint verification (wait for deployment to settle)
+                sh 'sleep 20'
+                sh 'curl -f https://$AZURE_APP_NAME.azurewebsites.net/api/health || (echo "Azure health check failed" && exit 1)'
             }
         }
     }
