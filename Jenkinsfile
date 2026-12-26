@@ -64,11 +64,18 @@ pipeline {
         // 7. Deployment to Microsoft Azure
         stage('7. Deployment to Azure') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'azure-creds',
-                    usernameVariable: 'AZURE_CLIENT_ID',
-                    passwordVariable: 'AZURE_CLIENT_SECRET'
-                )]) {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'azure-creds',
+                        usernameVariable: 'AZURE_CLIENT_ID',
+                        passwordVariable: 'AZURE_CLIENT_SECRET'
+                    ),
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
                     sh '''
                         az login --service-principal \
                           -u "$AZURE_CLIENT_ID" \
@@ -79,7 +86,12 @@ pipeline {
                           --name "$AZURE_APP_NAME" \
                           --resource-group "$AZURE_RG" \
                           --docker-custom-image-name "$DOCKERHUB_USER/$IMAGE_NAME:$IMAGE_TAG" \
-                          --docker-registry-server-url "https://index.docker.io/v1/"
+                          --docker-registry-server-url "https://index.docker.io/v1/" \
+                          --docker-registry-server-user "$DOCKER_USER" \
+                          --docker-registry-server-password "$DOCKER_PASS"
+                        az webapp restart \
+                          --name "$AZURE_APP_NAME" \
+                          --resource-group "$AZURE_RG"
                     '''
                 }
             }
@@ -95,8 +107,8 @@ pipeline {
                 sh 'IP=$(docker inspect -f "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}" verify-app); curl -f http://$IP:5000 || (docker logs verify-app && exit 1)'
                 sh 'docker stop verify-app && docker rm verify-app'
 
-                // Azure public endpoint verification (wait for deployment to settle)
-                sh 'sleep 20'
+                // Azure public endpoint verification (allow time to pull new image and restart)
+                sh 'sleep 40'
                 sh 'curl -f https://$AZURE_APP_NAME.azurewebsites.net/api/health || (echo "Azure health check failed" && exit 1)'
             }
         }
